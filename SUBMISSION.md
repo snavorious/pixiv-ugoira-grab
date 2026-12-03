@@ -52,12 +52,19 @@ not itself a usable ugoira example, but the shape of a real restricted
 response was confirmed directly, which is what the `restricted_needs_login`
 branch depends on).
 
-`pixiv-ugoira-items`' frontier detection was run live: starting from seed
-`152753639` (a known-good id as of this writing), the doubling+binary
-search correctly converged on `152772241` as the current id ceiling,
-consistent with manual probing done during development (`152760000`
-exists, `152800000` does not, as of 2026-12-03). A 5-id sequential seed
-and a 15-id random density survey were both run live successfully.
+`pixiv-ugoira-items`' frontier detection found a real bug during
+development (full detail in that project's own SUBMISSION.md): a naive
+single-probe binary search converged on `229`-equivalent wrong answers
+because illustration/novel id existence has real, scattered gaps
+(deleted/cancelled works), not the clean "exists below the frontier,
+doesn't above" shape a binary search assumes. Fixed with a run-confirmed
+coarse-to-fine search (`_exists_confirmed`: only treat a position as past
+the frontier once an entire run of consecutive ids, not just one, comes
+back not-yet-issued). Re-verified live after the fix: converged on
+`152785337` as the current id ceiling, consistent with manual probing
+done during development (`152772241` confirmed existing, `152800000`
+confirmed not, as of 2026-12-03). A 5-id sequential seed and a 15-id
+random density survey were both run live successfully.
 
 **Not yet done**: a full `run-warrior3` dress rehearsal against a mock
 tracker + real rsync daemon. The core archiving logic is live-verified
