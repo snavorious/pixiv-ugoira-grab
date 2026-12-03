@@ -66,10 +66,16 @@ done during development (`152772241` confirmed existing, `152800000`
 confirmed not, as of 2026-12-03). A 5-id sequential seed and a 15-id
 random density survey were both run live successfully.
 
-**Not yet done**: a full `run-warrior3` dress rehearsal against a mock
-tracker + real rsync daemon. The core archiving logic is live-verified
-as described above; the seesaw/tracker/rsync plumbing is exercised only
-by the stubbed-seesaw `tests/test_pipeline.py`.
+**`run-warrior3`-equivalent validation: done.** The actual, unmodified
+`run-pipeline3` (seesaw-kit 0.10.3) was run against this project, live,
+end to end, against the real live site -- only the tracker (a local mock
+HTTP server) and the upload target (a local `rsync --daemon`) were
+mocked. One real item (`illust:152753639`, the same real ugoira used
+above) went through the complete pipeline: fetched the real zip and
+frame-timing data from the live site, archived correctly, produced a
+real 3,861,052-byte WARC, uploaded it via a real rsync transfer under the
+correct `<prefix>-<hash>-<timestamp>.<project>.<dict_id>.warc.gz` naming
+convention, and got a real tracker `done` confirmation.
 
 ## 3. Still open
 
