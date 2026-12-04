@@ -1,3 +1,6 @@
+import os
+import sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pardir))
 import json
 
 import ugoiracore as U
@@ -155,3 +158,28 @@ def test_session_cookie_env_used(monkeypatch):
     assert U._session_headers() == {"Cookie": "PHPSESSID=abc123"}
     monkeypatch.delenv("PIXIV_SESSION_COOKIE")
     assert U._session_headers() == {}
+
+
+def test_rate_limit_not_marked_not_found(monkeypatch):
+    monkeypatch.setattr(U, "http_get",
+                        lambda url, warc=None, log=print, extra_headers=None: (429, {}, b"rate limit"))
+    res = U.archive_ugoira("100", delay=0)
+    assert res["status"] == "rate_limited"
+
+
+def test_not_ugoira_does_not_bloat_warc(monkeypatch):
+    body = {"error": False, "body": {"illustType": 0, "title": "Static"}}
+    monkeypatch.setattr(U.urllib.request, "urlopen",
+                        lambda req, timeout=None: _FakeResp(_json(body)))
+
+    class FakeWarc:
+        def __init__(self):
+            self.records = []
+
+        def write_record(self, rtype, target, payload, ctype, **kw):
+            self.records.append((rtype, target, ctype))
+
+    warc = FakeWarc()
+    res = U.archive_ugoira("100", warc=warc, delay=0)
+    assert res["status"] == "not_ugoira"
+    assert warc.records == []
