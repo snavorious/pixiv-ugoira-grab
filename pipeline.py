@@ -78,7 +78,7 @@ VERSION = "20261203.01"
 USER_AGENT = ugoiracore.UA
 OPERATOR = "Archive Team"
 TRACKER_ID = "pixiv-ugoira"
-TRACKER_HOST = "v1.api.tracker.archiveteam.org"
+TRACKER_HOST = "legacy-api.arpa.li"
 MULTI_ITEM_SIZE = 20
 
 DELAY = float(os.environ.get("PIXIV_UGOIRA_DELAY", "1.0"))
@@ -188,10 +188,11 @@ class ArchiveItem(SimpleTask):
                           extra_fields={
                               "operator": OPERATOR,
                               "http-header-user-agent": USER_AGENT,
-                              "pixiv-ugoira-dld-script-version": VERSION,
-                              "pixiv-ugoira-item":
+                              "x-wget-at-project-version": VERSION,
+                              "x-wget-at-project-name": TRACKER_ID,
+                              "x-wget-at-project-item-name":
                                   item["item_name"].replace("\0", " ")[:200],
-                              "pixiv-ugoira-item-count": str(item["item_count"]),
+                              "x-wget-at-project-item-count": str(item["item_count"]),
                               "archiver": SOFTWARE,
                           })
         started = time.time()
