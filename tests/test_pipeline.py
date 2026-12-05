@@ -206,6 +206,48 @@ def test_archive_item_mixed_results():
           "not-ugoira, and restricted outcomes, none counted as failures")
 
 
+def test_archive_item_submits_backfeed_when_key_configured():
+    """Off by default (URLS_BACKFEED_KEY unset, as shipped): no call at
+    all. When an operator configures a real key, outlinks across the whole
+    batch (ugoiracore.archive_ugoira already finds these -- a <a href> scan
+    of the illustration's own description field) are submitted in one
+    call."""
+    tmp = tempfile.mkdtemp()
+    real = ugoiracore.archive_ugoira
+    real_submit = P.submit_backfeed
+    calls = []
+
+    def fake_archive_ugoira(iid, warc=None, delay=0.0, log=print):
+        return {"id": iid, "status": "archived", "title": "T",
+                "zip_url": "https://i.pximg.net/x.zip", "zip_bytes": 12345,
+                "frame_count": 10,
+                "outlinks": ["https://a.example/1", "https://shared.example/x"]}
+
+    ugoiracore.archive_ugoira = fake_archive_ugoira
+    P.submit_backfeed = lambda items, key, log=print: calls.append((list(items), key))
+    try:
+        item = _fake_item(tmp)
+        P.URLS_BACKFEED_KEY = None
+        P.run_archive_item(item)
+        assert calls == []   # unset by default -> never called
+
+        item2 = _fake_item(tmp)
+        P.URLS_BACKFEED_KEY = "urls-testkey123"
+        P.run_archive_item(item2)
+        assert len(calls) == 1
+        items, key = calls[0]
+        assert key == "urls-testkey123"
+        assert sorted(items) == sorted(
+            ["https://a.example/1", "https://shared.example/x"])
+    finally:
+        ugoiracore.archive_ugoira = real
+        P.submit_backfeed = real_submit
+        P.URLS_BACKFEED_KEY = None
+        shutil.rmtree(tmp)
+    print("test_pipeline: ArchiveItem submits batch outlinks to "
+          "the backfeed only when an operator has configured a real key")
+
+
 def test_archive_item_not_found_is_bad():
     tmp = tempfile.mkdtemp()
     real = ugoiracore.archive_ugoira
@@ -323,6 +365,7 @@ def main():
     test_resolve()
     test_prepare_dirs()
     test_archive_item_mixed_results()
+    test_archive_item_submits_backfeed_when_key_configured()
     test_archive_item_not_found_is_bad()
     test_setbadurls()
     test_movefiles()

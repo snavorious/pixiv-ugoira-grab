@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import time
 import urllib.error
 import urllib.parse
@@ -29,6 +30,25 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
      "(KHTML, like Gecko) Chrome/120.0 Safari/537.36 pixiv-ugoira-grab/0.1")
 REFERER = "https://www.pixiv.net/"
 ILLUST_TYPE_UGOIRA = 2
+
+# Outlinks: pixiv's own `/ajax/illust/<id>` response's `description` field is
+# raw HTML (pixiv itself renders it that way on the real artwork page), and
+# artists routinely link their own Twitter/X, Fanbox, Booth, commission
+# info, etc. there -- confirmed live, a real illustration's own
+# `description` field reads (in full): 'Hello everyone! I made a Twitter
+# for commissions in case you needed another place to reach me<br /><br />
+# Twitter: <strong><a href="https://twitter.com/GomGomArts"
+# target="_blank">twitter/GomGomArts</a></strong>...' -- a plain `<a
+# href="http...">` regex over it, the same shape this warrior family's
+# other HTML-content projects already use, finds these without needing to
+# otherwise parse pixiv's description markup at all.
+HREF_RE = re.compile(r'href=["\']?(https?://[^"\'<>\s]+)', re.IGNORECASE)
+
+
+def extract_outlinks(description):
+    if not description:
+        return []
+    return sorted(set(HREF_RE.findall(description)))
 
 
 def _record_http(warc, url, status, resp_headers, body, request_line,
@@ -142,6 +162,7 @@ def fetch_illust_info(illust_id, warc=None, log=print, _capture_raw=False):
         "user_id": b.get("userId"),
         "user_name": b.get("userName"),
         "create_date": b.get("createDate"),
+        "description": b.get("description") or "",
     }
     if _capture_raw:
         out["_raw"] = (url, status, headers, body)
@@ -231,4 +252,5 @@ def archive_ugoira(illust_id, warc=None, delay=0.0, log=print):
         "zip_url": zip_url, "zip_bytes": len(zip_bytes),
         "mime_type": meta.get("mime_type"), "frame_count": len(meta.get("frames") or []),
         "frames": meta.get("frames"),
+        "outlinks": extract_outlinks(info.get("description")),
     }

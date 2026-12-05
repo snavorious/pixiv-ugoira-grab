@@ -33,10 +33,15 @@ def _json(obj):
 
 
 def test_fetch_illust_info_ok(monkeypatch):
+    # description: a live sample's exact real shape (pixiv renders it as
+    # HTML on the real artwork page) -- an artist linking their own Twitter
+    # for commissions.
     body = {"error": False, "message": "", "body": {
         "illustType": 2, "title": "Dancing", "xRestrict": 0, "restrict": 0,
         "urls": {"original": "https://i.pximg.net/x.jpg"},
-        "userId": "7", "userName": "artist", "createDate": "2026-01-01T00:00:00+00:00"}}
+        "userId": "7", "userName": "artist", "createDate": "2026-01-01T00:00:00+00:00",
+        "description": 'Twitter: <a href="https://twitter.com/GomGomArts" '
+                       'target="_blank">twitter/GomGomArts</a>'}}
 
     monkeypatch.setattr(U.urllib.request, "urlopen",
                         lambda req, timeout=None: _FakeResp(_json(body)))
@@ -44,6 +49,25 @@ def test_fetch_illust_info_ok(monkeypatch):
     assert info["status"] == "ok"
     assert info["illust_type"] == 2
     assert info["title"] == "Dancing"
+    assert info["description"] == ('Twitter: <a href="https://twitter.com/'
+                                   'GomGomArts" target="_blank">twitter/'
+                                   'GomGomArts</a>')
+
+
+def test_extract_outlinks():
+    """Real shape: pixiv's own `description` field is HTML, confirmed live
+    against a real illustration -- 'Hello everyone! I made a Twitter for
+    commissions...Twitter: <strong><a href="https://twitter.com/GomGomArts"
+    target="_blank">twitter/GomGomArts</a></strong>...'."""
+    desc = ('Hello everyone!<br /><br />Twitter: <strong><a '
+           'href="https://twitter.com/GomGomArts" target="_blank">'
+           'twitter/GomGomArts</a></strong><br /><br />'
+           'Booth: <a href=\'https://example.booth.pm/items/1\'>shop</a>')
+    assert U.extract_outlinks(desc) == [
+        "https://example.booth.pm/items/1", "https://twitter.com/GomGomArts"]
+    assert U.extract_outlinks("") == []
+    assert U.extract_outlinks(None) == []
+    assert U.extract_outlinks("no links here, just text") == []
 
 
 def test_fetch_illust_info_not_found(monkeypatch):
@@ -110,7 +134,8 @@ def test_archive_ugoira_success(monkeypatch):
     monkeypatch.setattr(U, "fetch_illust_info", lambda iid, warc=None, log=print: {
         "status": "ok", "illust_type": 2, "x_restrict": 0, "restrict": 0,
         "title": "Dancing", "user_id": "7", "user_name": "artist",
-        "create_date": "2026-01-01T00:00:00+00:00"})
+        "create_date": "2026-01-01T00:00:00+00:00",
+        "description": 'Twitter: <a href="https://twitter.com/artist">here</a>'})
     monkeypatch.setattr(U, "fetch_ugoira_meta", lambda iid, warc=None, log=print: {
         "originalSrc": "https://i.pximg.net/x1920x1080.zip",
         "mime_type": "image/jpeg", "frames": [{"file": "000000.jpg", "delay": 60}] * 3})
@@ -121,6 +146,7 @@ def test_archive_ugoira_success(monkeypatch):
     assert result["zip_bytes"] == len(b"PKfakezipbytes")
     assert result["frame_count"] == 3
     assert result["zip_url"] == "https://i.pximg.net/x1920x1080.zip"
+    assert result["outlinks"] == ["https://twitter.com/artist"]
 
 
 def test_archive_ugoira_zip_fetch_fails(monkeypatch):

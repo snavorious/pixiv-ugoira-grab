@@ -52,6 +52,16 @@ pixiv-2-grab's job, not this project's.
 | `restricted_needs_login` | a real ugoira, genuinely access-controlled (see above) |
 | `failed_zip_fetch` | transient network/server issue fetching the zip itself |
 
+Outbound links an artist put in their own illustration description
+(`ugoiracore.extract_outlinks()` -- pixiv renders `description` as real
+HTML, `<a href="http...">` and all; confirmed live against a real
+illustration linking the artist's own Twitter) are collected across the
+whole batch and, for an operator who configures
+`PIXIV_UGOIRA_URLS_BACKFEED_KEY`, submitted to ArchiveTeam's separate URLs
+project -- off by default, since that key is a credential only ArchiveTeam
+issues once a project is registered, which this project isn't (see
+SUBMISSION.md).
+
 ## Deployment
 
 `ugoiracore.py` and `warcutil.py` live at the repo root alongside
