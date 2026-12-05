@@ -23,6 +23,29 @@ local killgrab = false
 local bad_items = {}
 local retry_url = false
 local tries = 0
+local discovered_outlinks = {}
+
+local function is_internal_host(host)
+  if not host or host == "" then
+    return true
+  end
+  host = string.lower(host)
+  return host == "www.pixiv.net" or host == "pixiv.net"
+      or host == "i.pximg.net" or string.match(host, "%.pximg%.net$") ~= nil
+end
+
+local function extract_outlinks(text)
+  if not text or text == "" then
+    return
+  end
+  for u in string.gmatch(text, [=[https?://[^%s<>'")%]]+]=]) do
+    u = string.gsub(u, [=[[%)%.,;:!%?'" ]+$]=], "")
+    local host = string.match(u, "^https?://([^/:]+)")
+    if host and not is_internal_host(host) then
+      discovered_outlinks[u] = true
+    end
+  end
+end
 
 abort_item = function(item)
   abortgrab = true
@@ -54,16 +77,21 @@ processed = function(url)
 end
 
 find_item = function(url)
-  if item_map[url] then
-    local raw = item_map[url]
+  local raw = item_map[url]
+  if not raw and string.sub(url, 1, 12) == "item-name://" then
+    raw = string.sub(url, 13)
+  end
+  if raw then
     local iid = string.match(raw, "^illust:(%d+)$")
     if iid then
       return {["type"] = "illust", ["value"] = iid, ["raw"] = raw}
     end
   end
-  local iid = string.match(url, "^https?://www%.pixiv%.net/ajax/illust/(%d+)")
-  if iid then
-    return {["type"] = "illust", ["value"] = iid, ["raw"] = "illust:" .. iid}
+  if not item_name then
+    local iid = string.match(url, "^https?://www%.pixiv%.net/ajax/illust/(%d+)")
+    if iid then
+      return {["type"] = "illust", ["value"] = iid, ["raw"] = "illust:" .. iid}
+    end
   end
   return nil
 end
@@ -124,6 +152,7 @@ wget.callbacks.get_urls = function(file, url, is_css, iri)
   if iid then
     local ok, data = pcall(cjson.decode, raw)
     if ok and type(data) == "table" and not data["error"] and type(data["body"]) == "table" then
+      extract_outlinks(data["body"]["description"])
       if data["body"]["illustType"] == 2 then
         local m_url = "https://www.pixiv.net/ajax/illust/" .. iid .. "/ugoira_meta"
         if not processed(m_url) then
@@ -138,7 +167,7 @@ wget.callbacks.get_urls = function(file, url, is_css, iri)
   if string.match(url, "^https?://www%.pixiv%.net/ajax/illust/%d+/ugoira_meta$") then
     local ok, data = pcall(cjson.decode, raw)
     if ok and type(data) == "table" and not data["error"] and type(data["body"]) == "table" then
-      local z_url = data["body"]["originalSrc"]
+      local z_url = data["body"]["originalSrc"] or data["body"]["src"]
       if type(z_url) == "string" and string.match(z_url, "^https?://") and not processed(z_url) then
         addedtolist[z_url] = true
         table.insert(urls, {url = z_url, headers = pixiv_headers()})
@@ -232,6 +261,24 @@ wget.callbacks.finish = function(start_time, end_time, wall_time, numurls, total
       f:write(k .. "\n")
     end
     f:close()
+  end
+
+  local urls_key = os.getenv("PIXIV_UGOIRA_URLS_BACKFEED_KEY")
+  if urls_key and urls_key ~= "" then
+    local payload = nil
+    local count = 0
+    for item, _ in pairs(discovered_outlinks) do
+      payload = payload and (payload .. "\0" .. item) or item
+      count = count + 1
+      if count == 1000 then
+        https.request("https://legacy-api.arpa.li/backfeed/legacy/" .. urls_key, payload .. "\0")
+        payload = nil
+        count = 0
+      end
+    end
+    if payload then
+      https.request("https://legacy-api.arpa.li/backfeed/legacy/" .. urls_key, payload .. "\0")
+    end
   end
 end
 
