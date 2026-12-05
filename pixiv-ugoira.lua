@@ -22,6 +22,7 @@ local abortgrab = false
 local killgrab = false
 local bad_items = {}
 local retry_url = false
+local tries = 0
 
 abort_item = function(item)
   abortgrab = true
@@ -75,6 +76,7 @@ set_item = function(url)
     if found["raw"] ~= item_name then
       abortgrab = false
       retry_url = false
+      tries = 0
       item_name = found["raw"]
       print("Archiving item " .. item_name)
     end
@@ -193,17 +195,32 @@ wget.callbacks.httploop_result = function(url, err, http_stat)
   if killgrab then
     return wget.actions.ABORT
   end
+  if string.sub(url_str, 1, 12) == "item-name://" then
+    set_item(url_str)
+    return wget.actions.EXIT
+  end
   set_item(url_str)
   if abortgrab then
-    return wget.actions.ABORT
+    abort_item()
+    return wget.actions.EXIT
   end
   if retry_url or status_code == 0 or status_code == 429 or status_code >= 500 then
     retry_url = false
-    os.execute("sleep 3")
-    abort_item()
-    return wget.actions.ABORT
+    tries = tries + 1
+    if tries > 5 then
+      tries = 0
+      abort_item()
+      return wget.actions.EXIT
+    end
+    local sleep_time = math.max(2, math.random(
+      math.floor(math.pow(2, tries - 0.5)),
+      math.floor(math.pow(2, tries))
+    ))
+    os.execute("sleep " .. sleep_time)
+    return wget.actions.CONTINUE
   end
   downloaded[url_str] = true
+  tries = 0
   return wget.actions.NOTHING
 end
 
