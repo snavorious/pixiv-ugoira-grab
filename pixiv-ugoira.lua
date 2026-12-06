@@ -165,7 +165,7 @@ wget.callbacks.get_urls = function(file, url, is_css, iri)
     return urls
   end
 
-  local iid = string.match(url, "^https?://www%.pixiv%.net/ajax/illust/(%d+)$")
+  local iid = string.match(url, "^https?://[%w%-%.]*pixiv%.net/ajax/illust/(%d+)$")
   if iid then
     local ok, data = pcall(cjson.decode, raw)
     if ok and type(data) == "table" and not data["error"] and type(data["body"]) == "table" then
@@ -182,7 +182,7 @@ wget.callbacks.get_urls = function(file, url, is_css, iri)
     return urls
   end
 
-  if string.match(url, "^https?://www%.pixiv%.net/ajax/illust/%d+/ugoira_meta$") then
+  if string.match(url, "^https?://[%w%-%.]*pixiv%.net/ajax/illust/%d+/ugoira_meta$") then
     local ok, data = pcall(cjson.decode, raw)
     if ok and type(data) == "table" and not data["error"] and type(data["body"]) == "table" then
       local z_url = data["body"]["originalSrc"] or data["body"]["src"]
@@ -222,7 +222,7 @@ wget.callbacks.write_to_warc = function(url, http_stat)
     return false
   end
 
-  if string.match(url_str, "^https?://www%.pixiv%.net/ajax/illust/%d+$") then
+  if string.match(url_str, "^https?://[%w%-%.]*pixiv%.net/ajax/illust/%d+$") then
     local raw = read_file(http_stat["local_file"]) or ""
     local ok, data = pcall(cjson.decode, raw)
     if ok and type(data) == "table" then
